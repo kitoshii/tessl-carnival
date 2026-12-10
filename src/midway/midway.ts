@@ -1,3 +1,4 @@
+import { distantCry, nextCryDelay, unlockSound } from '../carnival';
 import { palette } from './palette';
 import {
   archBounds,
@@ -7,6 +8,7 @@ import {
   drawBooth,
   drawBunting,
   drawCloud,
+  drawMoon,
   drawFloaters,
   drawFrontHedge,
   drawField,
@@ -108,6 +110,7 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
   const floaters: Floater[] = [];
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let nextFloater = 2;
+  let nextCry = nextCryDelay();
   let inReach: BoothSlot | undefined;
   let destination: Point | undefined;
 
@@ -150,6 +153,7 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
   const isControl = (target: EventTarget | null) =>
     target instanceof HTMLElement && target.closest('a, button, input, textarea, select') !== null;
   const onKeyDown = (event: KeyboardEvent) => {
+    unlockSound();
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.code in MOVE_KEYS) {
       keys.add(event.code);
@@ -192,6 +196,7 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
   };
 
   const onPointerDown = (event: PointerEvent) => {
+    unlockSound();
     const point = toWorld(event);
     const booth = boothAt(point);
     if (!booth && billboardAt(point)) {
@@ -271,6 +276,7 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     ctx.fillRect(0, 0, canvas.clientWidth, Math.max(0, horizon + 2));
 
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, 0, 0);
+    drawMoon(ctx, view.w * 0.78 - camera.x * 0.05, HORIZON - camera.y - 150, 22);
     const span = view.w + 200;
     for (const cloud of clouds) {
       const x =
@@ -426,6 +432,13 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     if (reach !== inReach) {
       inReach = reach;
       options.onReach(reach);
+    }
+
+    // Howls and screams out of the dark, now and then.
+    nextCry -= dt;
+    if (nextCry <= 0) {
+      nextCry = nextCryDelay();
+      distantCry();
     }
 
     updateFloaters(dt);

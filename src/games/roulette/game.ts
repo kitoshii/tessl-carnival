@@ -1,4 +1,13 @@
-import { canvasFont, recordScore, theme, type CarnivalGame } from '../../carnival';
+import {
+  canvasFont,
+  howl,
+  recordScore,
+  scream,
+  splat,
+  theme,
+  unlockSound,
+  type CarnivalGame,
+} from '../../carnival';
 
 const { width: WIDTH, height: HEIGHT } = theme.canvas;
 const TAU = Math.PI * 2;
@@ -145,15 +154,30 @@ export function spin(state: RouletteState, random: () => number = Math.random): 
   return true;
 }
 
-/** Advances the game by `dt` seconds. */
-export function step(state: RouletteState, dt: number): void {
-  if (state.phase !== 'spinning' || state.result === undefined) return;
+/** Whether the spin that just settled paid nothing back: the house draws blood. */
+export function lostLastSpin(state: RouletteState): boolean {
+  return state.phase !== 'spinning' && state.result !== undefined && state.lastWin === 0;
+}
+
+/** Where the blood lands on a losing spin: a few splats, the same ones every time for a pocket. */
+export function bloodSplats(pocket: number): { x: number; y: number; r: number }[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const seed = Math.sin((pocket + 1) * 12.9898 + i * 78.233) * 43758.5453;
+    const a = seed - Math.floor(seed);
+    const b = (seed * 7.13) % 1;
+    return { x: a * WIDTH, y: 60 + Math.abs(b) * (HEIGHT - 120), r: 18 + ((a * 97) % 1) * 40 };
+  });
+}
+
+/** Advances the game by `dt` seconds. Returns true when a spin settles. */
+export function step(state: RouletteState, dt: number): boolean {
+  if (state.phase !== 'spinning' || state.result === undefined) return false;
   state.spinTime = Math.min(state.spinTime + dt, SPIN_SECONDS);
   const t = state.spinTime / SPIN_SECONDS;
   // Ease out, so the wheel slows to a stop.
   const eased = 1 - (1 - t) ** 3;
   state.angle = state.spinFrom + (state.spinTo - state.spinFrom) * eased;
-  if (t < 1) return;
+  if (t < 1) return false;
 
   state.angle = state.spinTo;
   state.lastWin = settle(state.bets, state.result);
@@ -161,6 +185,7 @@ export function step(state: RouletteState, dt: number): void {
   state.bets = [];
   state.spinsLeft -= 1;
   state.phase = state.spinsLeft === 0 || state.chips < CHIP_VALUE ? 'over' : 'betting';
+  return true;
 }
 
 // The betting board: a zero cell, then twelve columns of three numbers.
@@ -226,17 +251,29 @@ export function buttonAt(x: number, y: number): keyof typeof BUTTONS | undefined
 function pocketColor(pocket: number): string {
   const { colors } = theme;
   const color = colorOf(pocket);
-  // The theme has no green, so the zero uses its water blue.
-  if (color === 'green') return colors.water;
+  // The zero is poison green.
+  if (color === 'green') return colors.poison;
   return color === 'red' ? colors.stripeA : colors.background;
 }
 
-function drawWheel(ctx: CanvasRenderingContext2D, state: RouletteState) {
+function drawWheel(ctx: CanvasRenderingContext2D, state: RouletteState, t: number) {
   const { colors } = theme;
   ctx.fillStyle = colors.wood;
   ctx.beginPath();
   ctx.arc(WHEEL.x, WHEEL.y, WHEEL.radius + 12, 0, TAU);
   ctx.fill();
+
+  // Blood seeping over the rim and dripping off the bottom of the wheel.
+  ctx.fillStyle = colors.blood;
+  for (let i = 0; i < 9; i++) {
+    const x = WHEEL.x - WHEEL.radius * 0.8 + i * WHEEL.radius * 0.2;
+    const rim = WHEEL.y + Math.sqrt(Math.max(0, (WHEEL.radius + 12) ** 2 - (x - WHEEL.x) ** 2));
+    const length = 6 + ((t * 18 + i * 13) % 34);
+    ctx.fillRect(x - 2, rim - 8, 4, length);
+    ctx.beginPath();
+    ctx.arc(x, rim - 8 + length, 3.5, 0, TAU);
+    ctx.fill();
+  }
 
   ctx.save();
   ctx.translate(WHEEL.x, WHEEL.y);
@@ -338,7 +375,35 @@ function drawBoard(ctx: CanvasRenderingContext2D, state: RouletteState) {
   ctx.textBaseline = 'alphabetic';
 }
 
-function draw(ctx: CanvasRenderingContext2D, state: RouletteState) {
+function drawBlood(ctx: CanvasRenderingContext2D, state: RouletteState, bleed: number) {
+  if (bleed <= 0 || !lostLastSpin(state) || state.result === undefined) return;
+  const { colors } = theme;
+  ctx.globalAlpha = Math.min(1, bleed) * 0.85;
+  for (const s of bloodSplats(state.result)) {
+    ctx.fillStyle = colors.blood;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, TAU);
+    ctx.fill();
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * TAU + s.r;
+      ctx.beginPath();
+      ctx.arc(
+        s.x + Math.cos(angle) * s.r * 1.4,
+        s.y + Math.sin(angle) * s.r * 1.4,
+        s.r * 0.18,
+        0,
+        TAU,
+      );
+      ctx.fill();
+    }
+    // A run of blood down the screen.
+    ctx.fillStyle = colors.gore;
+    ctx.fillRect(s.x - s.r * 0.15, s.y, s.r * 0.3, s.r + (1.5 - Math.min(1.5, bleed)) * 120);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function draw(ctx: CanvasRenderingContext2D, state: RouletteState, t: number, bleed: number) {
   const { colors } = theme;
 
   ctx.fillStyle = colors.background;
@@ -351,8 +416,9 @@ function draw(ctx: CanvasRenderingContext2D, state: RouletteState) {
     ctx.fillRect(i * stripe, 0, stripe, 40);
   }
 
-  drawWheel(ctx, state);
+  drawWheel(ctx, state, t);
   drawBoard(ctx, state);
+  drawBlood(ctx, state, bleed);
 
   ctx.textAlign = 'left';
   ctx.fillStyle = colors.text;
@@ -369,7 +435,7 @@ function draw(ctx: CanvasRenderingContext2D, state: RouletteState) {
     message =
       state.lastWin > 0
         ? `${state.result} ${colorOf(state.result)}: you won ${state.lastWin} chips!`
-        : `${state.result} ${colorOf(state.result)}: no win this time.`;
+        : `${state.result} ${colorOf(state.result)}: the house draws blood.`;
   }
   ctx.fillText(message, BOARD.x, infoY + 60);
 
@@ -381,7 +447,7 @@ function draw(ctx: CanvasRenderingContext2D, state: RouletteState) {
     ctx.textAlign = 'center';
     ctx.fillStyle = colors.accent;
     ctx.font = canvasFont('title', 'bold');
-    ctx.fillText(`You cashed out ${state.chips} chips`, WIDTH / 2, HEIGHT / 2);
+    ctx.fillText(`You crawled out with ${state.chips} chips`, WIDTH / 2, HEIGHT / 2);
     ctx.fillStyle = colors.text;
     ctx.font = canvasFont('body');
     ctx.fillText('Click to play again', WIDTH / 2, HEIGHT / 2 + 40);
@@ -390,8 +456,9 @@ function draw(ctx: CanvasRenderingContext2D, state: RouletteState) {
 
 export const roulette: CarnivalGame = {
   id: 'roulette',
-  name: 'Roulette',
-  description: 'Bet your chips on a number or a colour and spin the wheel. Ten spins a round.',
+  name: 'Blood Roulette',
+  description:
+    'Bet your chips on a number or a colour and spin the bleeding wheel. Ten spins a round.',
 
   start(canvas) {
     const ctx = canvas.getContext('2d');
@@ -403,6 +470,7 @@ export const roulette: CarnivalGame = {
     let scoreRecorded = false;
 
     const onDown = (event: PointerEvent) => {
+      unlockSound();
       if (state.phase === 'over') {
         state = createState();
         scoreRecorded = false;
@@ -423,16 +491,27 @@ export const roulette: CarnivalGame = {
 
     let frame = 0;
     let last = performance.now();
+    /** How fresh the blood of the last losing spin is: 1.5 when it lands, fading to 0. */
+    let bleed = 0;
     const loop = (time: number) => {
       // Cap the step so a background tab doesn't skip the spin.
       const dt = Math.min((time - last) / 1000, 0.05);
       last = time;
-      step(state, dt);
+      if (step(state, dt)) {
+        if (lostLastSpin(state)) {
+          bleed = 1.5;
+          splat();
+          scream();
+        } else {
+          howl();
+        }
+      }
+      bleed = Math.max(0, bleed - dt * 0.25);
       if (state.phase === 'over' && !scoreRecorded) {
         recordScore(roulette.id, state.chips);
         scoreRecorded = true;
       }
-      draw(ctx, state);
+      draw(ctx, state, time / 1000, bleed);
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);

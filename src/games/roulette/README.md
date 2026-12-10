@@ -1,6 +1,8 @@
-# Roulette
+# Blood Roulette
 
-Bet your chips on a single-zero wheel and see how many you can walk away with.
+Bet your chips on a bleeding single-zero wheel and see how many you can crawl
+away with. A losing spin splatters blood across the table with a scream; a
+winning one gets a howl.
 
 ## How to play
 
@@ -22,7 +24,7 @@ Bet your chips on a single-zero wheel and see how many you can walk away with.
 | Odd or Even        | an odd or even number       | 1 to 1  |
 | 1-18 or 19-36      | a number in that half       | 1 to 1  |
 
-A winning bet gets its stake back as well. Zero is green: it loses every
+A winning bet gets its stake back as well. Zero is poison green: it loses every
 outside bet, and only a bet on 0 itself wins.
 
 Your score is the number of chips you hold when the round ends, and it is
@@ -31,6 +33,6 @@ saved to the carnival's score board.
 ## Files
 
 - `game.ts`: the game logic (`createState`, `placeBet`, `clearBets`, `spin`,
-  `step`, `settle`, `wins`) and the `roulette` entry, the default export the
-  midway finds.
+  `step`, `settle`, `wins`, `lostLastSpin`, `bloodSplats`) and the `roulette`
+  entry, the default export the midway finds.
 - `game.test.ts`: tests for the game logic.

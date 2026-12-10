@@ -5,10 +5,12 @@ import {
   SPINS_PER_ROUND,
   SPIN_SECONDS,
   STARTING_CHIPS,
+  bloodSplats,
   buttonAt,
   clearBets,
   colorOf,
   createState,
+  lostLastSpin,
   placeBet,
   pocketAt,
   settle,
@@ -167,5 +169,45 @@ describe('roulette', () => {
     expect(spotAt(100, 100)).toBeUndefined();
     expect(buttonAt(400, 290)).toBe('spin');
     expect(buttonAt(760, 290)).toBe('clear');
+  });
+});
+
+describe('blood', () => {
+  const betAndSpin = (bet: number, pocket: number) => {
+    const state = createState();
+    placeBet(state, bet);
+    spin(state, landOn(pocket));
+    return state;
+  };
+
+  it('says when a spin settles', () => {
+    const state = betAndSpin(7, 7);
+    expect(step(state, SPIN_SECONDS / 2)).toBe(false);
+    expect(step(state, SPIN_SECONDS)).toBe(true);
+    expect(step(state, SPIN_SECONDS)).toBe(false);
+  });
+
+  it('draws blood only once a losing spin settles', () => {
+    const state = betAndSpin(8, 7);
+    expect(lostLastSpin(state)).toBe(false);
+    step(state, SPIN_SECONDS);
+    expect(lostLastSpin(state)).toBe(true);
+  });
+
+  it('draws no blood after a winning spin', () => {
+    const state = betAndSpin(7, 7);
+    step(state, SPIN_SECONDS);
+    expect(lostLastSpin(state)).toBe(false);
+  });
+
+  it('splatters the same blood for the same pocket, inside the canvas', () => {
+    expect(bloodSplats(13)).toEqual(bloodSplats(13));
+    expect(bloodSplats(13)).not.toEqual(bloodSplats(14));
+    for (const s of bloodSplats(13)) {
+      expect(s.x).toBeGreaterThanOrEqual(0);
+      expect(s.x).toBeLessThanOrEqual(800);
+      expect(s.y).toBeGreaterThanOrEqual(60);
+      expect(s.y).toBeLessThanOrEqual(440);
+    }
   });
 });

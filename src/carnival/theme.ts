@@ -4,19 +4,23 @@
  */
 export const theme = {
   colors: {
-    background: '#1b1035',
-    surface: '#2a1a52',
-    text: '#fff8e7',
-    muted: '#b9a9d9',
-    accent: '#ffcc33',
-    danger: '#ff5a5f',
-    stripeA: '#e63946',
-    stripeB: '#fff8e7',
-    water: '#5ec8f2',
-    wood: '#8a5a3b',
+    background: '#0b0709',
+    surface: '#1e1218',
+    text: '#e9dfd6',
+    muted: '#8f7f8c',
+    accent: '#d41c3a',
+    danger: '#ff2a3d',
+    stripeA: '#7a0c1e',
+    stripeB: '#1a1220',
+    water: '#6e0b14',
+    wood: '#3b2a22',
+    blood: '#8a0303',
+    gore: '#4a0008',
+    bone: '#d8cfb8',
+    poison: '#6fbf3a',
   },
   font: {
-    family: '"Trebuchet MS", "Segoe UI", system-ui, sans-serif',
+    family: '"Luminari", "Papyrus", "Palatino Linotype", "Book Antiqua", Georgia, serif',
     small: 14,
     body: 18,
     title: 32,
@@ -28,7 +32,7 @@ export const theme = {
   },
 } as const;
 
-/** Canvas font string, e.g. canvasFont('title') → 'bold 32px "Trebuchet MS", …'. */
+/** Canvas font string, e.g. canvasFont('title') → 'bold 32px "Luminari", …'. */
 export function canvasFont(size: 'small' | 'body' | 'title', weight: 'normal' | 'bold' = 'normal') {
   return `${weight} ${theme.font[size]}px ${theme.font.family}`;
 }

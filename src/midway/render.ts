@@ -795,7 +795,21 @@ function person(
 ) {
   const swing = options.swing ?? 0;
   const dir = options.dir ?? 1;
+  const creature = look.creature;
   oval(ctx, x, y, 5, 2, palette.shadow);
+  if (creature === 'vampire') {
+    // A cape that flares out behind the legs, lined with blood.
+    poly(
+      ctx,
+      [
+        [x - 4, y - 17],
+        [x + 4, y - 17],
+        [x + 7 + swing, y - 2],
+        [x - 7 - swing, y - 2],
+      ],
+      options.back ? palette.ink : palette.blood,
+    );
+  }
   if (options.player) {
     ctx.strokeStyle = palette.gold;
     ctx.lineWidth = 1.5;
@@ -843,6 +857,19 @@ function person(
     look.skin,
     2,
   );
+  if (creature === 'werewolf') {
+    // Pointed ears poking up out of the fur.
+    for (const side of [-1, 1])
+      poly(
+        ctx,
+        [
+          [x + side * 1.2, y - 23],
+          [x + side * 4.2, y - 23],
+          [x + side * 3.4, y - 28],
+        ],
+        palette.furDark,
+      );
+  }
   oval(ctx, x, y - 20.5, 4, 4, look.skin);
   ctx.fillStyle = look.hair;
   ctx.beginPath();
@@ -850,8 +877,57 @@ function person(
   else ctx.arc(x, y - 21, 4.2, Math.PI * 1.05, Math.PI * 1.95);
   ctx.fill();
   if (!options.back) {
-    oval(ctx, x - 1.5 + dir, y - 20.3, 0.6, 0.7, palette.ink);
-    oval(ctx, x + 1.5 + dir, y - 20.3, 0.6, 0.7, palette.ink);
+    // Werewolves and ghouls have eyes that glow in the dark.
+    const eye = creature === 'werewolf' || creature === 'ghoul' ? palette.eye : palette.ink;
+    oval(ctx, x - 1.5 + dir, y - 20.3, 0.6, 0.7, eye);
+    oval(ctx, x + 1.5 + dir, y - 20.3, 0.6, 0.7, eye);
+    if (creature === 'werewolf') oval(ctx, x + dir * 2.6, y - 18.6, 2, 1.3, palette.furDark);
+    if (creature === 'vampire')
+      for (const side of [-0.8, 0.8])
+        poly(
+          ctx,
+          [
+            [x + dir + side - 0.4, y - 18.2],
+            [x + dir + side + 0.4, y - 18.2],
+            [x + dir + side, y - 16.6],
+          ],
+          palette.fang,
+        );
+    if (creature === 'ghoul') {
+      // Fresh blood down the chin and the shirt.
+      stroke(
+        ctx,
+        [
+          [x + dir, y - 18],
+          [x + dir, y - 12],
+        ],
+        palette.blood,
+        1.2,
+      );
+      oval(ctx, x + dir * 1.5, y - 11, 1.6, 1.2, palette.blood);
+    }
+  }
+  if (creature === 'witch') {
+    // A crooked pointed hat with a wide brim.
+    oval(ctx, x, y - 23, 7, 1.8, palette.ink);
+    poly(
+      ctx,
+      [
+        [x - 3.8, y - 23.5],
+        [x + 3.8, y - 23.5],
+        [x + 1.5 - dir * 3, y - 33],
+      ],
+      palette.ink,
+    );
+    stroke(
+      ctx,
+      [
+        [x - 3.6, y - 24.5],
+        [x + 3.6, y - 24.5],
+      ],
+      palette.purple,
+      1.2,
+    );
   }
   if (look.cap) {
     ctx.fillStyle = look.cap;
@@ -893,7 +969,11 @@ function cart(ctx: Ctx, prop: Prop, t: number) {
   const look = visitorLook(prop.x + prop.y);
   // The vendor stands behind the cart.
   const vendor = at(prop.x + 0.5, prop.y + 0.12);
-  person(ctx, vendor[0], vendor[1], { ...look, shirt: palette.cream, cap: palette.red });
+  person(ctx, vendor[0], vendor[1], {
+    ...look,
+    shirt: palette.cream,
+    cap: look.creature === 'witch' ? undefined : palette.red,
+  });
   poly(ctx, rectPoints({ x: x + 0.15, y: y + 0.15, w, h: d }), palette.shadow);
 
   const body =
@@ -1596,23 +1676,31 @@ export interface Look {
   shirt: string;
   pants: string;
   cap?: string;
+  creature?: Creature;
 }
 
+export type Creature = 'vampire' | 'werewolf' | 'witch' | 'ghoul';
+const CREATURES: readonly Creature[] = ['vampire', 'werewolf', 'witch', 'ghoul'];
+
+/** Every visitor to the midway is something sinister. */
 export function visitorLook(n: number): Look {
+  const creature = CREATURES[n % CREATURES.length];
   return {
-    skin: palette.skins[n % palette.skins.length],
-    hair: palette.hairs[(n * 3 + 1) % palette.hairs.length],
+    skin: creature === 'werewolf' ? palette.fur : palette.skins[n % palette.skins.length],
+    hair:
+      creature === 'werewolf' ? palette.furDark : palette.hairs[(n * 3 + 1) % palette.hairs.length],
     shirt: palette.shirts[(n * 2 + 1) % palette.shirts.length],
     pants: palette.pants[n % palette.pants.length],
+    creature,
   };
 }
 
 export const PLAYER_LOOK: Look = {
   skin: palette.skins[0],
-  hair: palette.hairs[2],
+  hair: palette.hairs[0],
   shirt: palette.red,
   pants: palette.pants[0],
-  cap: palette.gold,
+  creature: 'vampire',
 };
 
 export function drawWalker(ctx: Ctx, walker: Walker, look: Look, player = false, t = 0) {
@@ -1706,6 +1794,17 @@ export function drawCloud(ctx: Ctx, x: number, y: number, size: number) {
   ctx.beginPath();
   ctx.roundRect(x - 30 * size, y, 60 * size, 4 * size, 2 * size);
   ctx.fill();
+}
+
+/** A full moon, with a few craters, for the werewolves to howl at. */
+export function drawMoon(ctx: Ctx, x: number, y: number, r: number) {
+  ctx.globalAlpha = 0.18;
+  oval(ctx, x, y, r * 1.6, r * 1.6, palette.moon);
+  ctx.globalAlpha = 1;
+  oval(ctx, x, y, r, r, palette.moon);
+  oval(ctx, x - r * 0.35, y - r * 0.2, r * 0.22, r * 0.22, palette.moonShade);
+  oval(ctx, x + r * 0.3, y + r * 0.35, r * 0.16, r * 0.16, palette.moonShade);
+  oval(ctx, x + r * 0.15, y - r * 0.45, r * 0.1, r * 0.1, palette.moonShade);
 }
 
 export interface Floater {
