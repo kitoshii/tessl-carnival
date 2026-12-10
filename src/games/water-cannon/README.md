@@ -1,16 +1,18 @@
-# Water Cannon
+# Blood Cannon
 
-Soak the targets on the three rails before your tank runs dry.
+Burst the skulls on the three rails before you bleed dry. Every hit sprays
+gore across the booth, leaves a stain dripping down the backdrop, and gets a
+splat and a scream.
 
 ## How to play
 
-- Move the mouse to aim the cannon, and click to fire a shot of water.
-- You have 15 shots. The game ends when the tank is empty and the last shot has landed.
+- Move the mouse to aim the cannon, and click to fire a shot of blood.
+- You have 15 shots. The game ends when you are bled dry and the last shot has landed.
 - Click again on the game over screen to play another round.
 
 ## Scoring
 
-Each target scores 10 points for every 60 px/s of speed, rounded up:
+Each skull scores 10 points for every 60 px/s of speed, rounded up:
 
 | Rail   | Speed    | Points |
 | ------ | -------- | ------ |
@@ -27,6 +29,8 @@ Add `?shots=25` to the page URL to change the size of the tank, for example
 
 ## Files
 
-- `game.ts`: the game logic (`createState`, `fire`, `step`, `scoreForHit`) and the
-  `waterCannon` entry, the default export the midway finds.
+- `game.ts`: the game logic (`createState`, `fire`, `step`, `burst`, `scoreForHit`)
+  and the `waterCannon` entry, the default export the midway finds. The folder
+  and id are still `water-cannon`, so scores from before the goth makeover
+  carry over.
 - `game.test.ts`: tests for the game logic.
